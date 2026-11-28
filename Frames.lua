@@ -1491,10 +1491,13 @@ function ns.LayoutTest()
 end
 
 -- force: true/false to set it; size: party | raid10 | raid20 | raid40
-function ns.ToggleTest(force, size)
+-- followSize: the profile shown (and edited) becomes the one the simulated
+-- group size uses
+function ns.ToggleTest(force, size, followSize)
     if size then ns.testSize = size end
     if force ~= nil then ns.testing = force else ns.testing = not ns.testing end
     ns.testSize = ns.testSize or "raid20"
+    if followSize and ns.testing then ns.SetEditName(ns.CharProfiles()[ns.testSize]) end
     ns.db.testing, ns.db.testSize = ns.testing, ns.testSize   -- remembered after /reload
     if ns.testing and #testButtons == 0 then
         for i = 1, 40 do NewTestButton(ns.anchor, false, i) end

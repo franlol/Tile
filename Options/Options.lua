@@ -235,8 +235,9 @@ local function BuildProfiles(container)
     local page = UI.Page(container, 2)
     local c = page.content
 
-    -- Edits a profile (in test mode it is the one shown). Which profile each
-    -- group size uses is only changed in "Profile per group size".
+    -- Edits a profile (in test mode it is the one shown until the simulated
+    -- size or its profile changes). Which profile each group size uses is
+    -- only changed in "Profile per group size".
     local function Use(n)
         ns.SetEditName(n)
         ns.ActivateProfile()
@@ -370,6 +371,8 @@ local function BuildProfiles(container)
             function() return ns.CharProfiles()[key] end,
             function(v)
                 ns.CharProfiles()[key] = v
+                -- in test mode, the simulated size shows its new profile
+                if ns.testing and key == ns.SizeKey() then ns.SetEditName(v) end
                 ns.ActivateProfile()
             end)
         local base = dd.Refresh
@@ -433,11 +436,9 @@ local function BuildGeneral(container)
         UI.Dropdown(c, L["Simulate a group of"], {
             { "party", L["5 (party)"] }, { "raid10", L["10 (raid)"] }, { "raid20", L["20 (raid)"] }, { "raid40", L["40 (raid)"] },
         }, function() return ns.testSize or "raid20" end, function(v)
-            -- the size changes, the profile being edited stays
-            ns.SetEditName(ns.EditedProfileName())
-            ns.ToggleTest(true, v)
+            ns.ToggleTest(true, v, true)
         end),
-        UI.Note(c, L["In test mode you always see the profile you are editing, with the number of players chosen here."]),
+        UI.Note(c, L["Test mode shows the profile this group size uses. Selecting another profile in Profiles shows that one instead."]),
         PV(c, "range", L["Out of range"]),
         PV(c, "offline", L["Offline"]),
         PV(c, "dead", L["Dead / ghost"]),
@@ -1850,7 +1851,7 @@ local function CreateWindow()
 
     win:AddHeaderButton(L["Unlock"], function() ns.SetLocked(not ns.db.locked) end,
         function() return not ns.db.locked end)
-    win:AddHeaderButton(L["Test mode"], function() ns.ToggleTest() end,
+    win:AddHeaderButton(L["Test mode"], function() ns.ToggleTest(nil, nil, true) end,
         function() return ns.testing end)
 
     win:AddNav("general", L["General"], BuildGeneral)

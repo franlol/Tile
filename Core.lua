@@ -535,7 +535,7 @@ SlashCmdList.TILE = function(msg)
     elseif msg == "unlock" or msg == "mover" or msg == "desbloquear" then
         ns.SetLocked(false)
     elseif msg == "test" or msg == "prueba" then
-        ns.ToggleTest()
+        ns.ToggleTest(nil, nil, true)
     elseif msg == "reset" then
         ns.RunOOC("reset", function()
             ns.P.pos = ns.DeepCopy(ns.profileDefaults.pos)
