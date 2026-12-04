@@ -222,6 +222,17 @@ local function ProfileOptions()
     return out
 end
 
+-- Choices of a group size or battleground: Default, Disabled, the rest.
+-- first: an option put before them all
+local function SlotOptions(first)
+    local out = { first }
+    for i, o in ipairs(ProfileOptions()) do
+        out[#out + 1] = o
+        if i == 1 then out[#out + 1] = { ns.OFF, L["Disabled"] } end
+    end
+    return out
+end
+
 -- What test mode simulates (account settings, not saved in profiles):
 -- a change redraws the test frames
 local function PreviewBind(key)
@@ -245,13 +256,18 @@ local function BuildProfiles(container)
     local function Reassign(old, new)
         for _, chars in pairs(ns.db.chars) do
             for k, v in pairs(chars) do if v == old then chars[k] = new end end
+            for k, v in pairs(chars.bg or {}) do if v == old then chars.bg[k] = new end end
         end
     end
-    -- Group sizes of this character that use a profile
+    -- Group sizes and battlegrounds of this character that use a profile
     local function UsedBy(name)
         local out = {}
+        local chars = ns.CharProfiles()
         for _, key in ipairs(ns.SIZE_KEYS) do
-            if ns.CharProfiles()[key] == name then out[#out + 1] = L[ns.SIZE_NAMES[key]] end
+            if chars[key] == name then out[#out + 1] = L[ns.SIZE_NAMES[key]] end
+        end
+        for _, bg in ipairs(ns.BATTLEGROUNDS) do
+            if chars.bg[bg.key] == name then out[#out + 1] = ns.BattlegroundName(bg) end
         end
         return out
     end
@@ -365,25 +381,47 @@ local function BuildProfiles(container)
     table.insert(UI.widgets, create)
 
     ---------------------------------------------------------------------------
+    -- When each profile is used: per group size, and per battleground
+    ---------------------------------------------------------------------------
+    -- a row's label, with a mark on the one in effect now
+    local function MarkLabel(dd, text, now, mark)
+        local base = dd.Refresh
+        dd.Refresh = function(self)
+            base(self)
+            dd.label:SetText(text .. (now() and ("  " .. ns.AccentText("· " .. mark)) or ""))
+        end
+        return dd
+    end
+
     local sizes = { Header(L["Profile per group size"]) }
     for _, key in ipairs(ns.SIZE_KEYS) do
-        local dd = UI.Dropdown(c, L[ns.SIZE_NAMES[key]], ProfileOptions,
+        local dd = UI.Dropdown(c, L[ns.SIZE_NAMES[key]], SlotOptions,
             function() return ns.CharProfiles()[key] end,
             function(v)
                 ns.CharProfiles()[key] = v
                 -- in test mode, the simulated size shows its new profile
-                if ns.testing and key == ns.SizeKey() then ns.SetEditName(v) end
+                if ns.testing and key == ns.SizeKey() and v ~= ns.OFF then ns.SetEditName(v) end
                 ns.ActivateProfile()
             end)
-        local base = dd.Refresh
-        dd.Refresh = function(self)
-            base(self)
-            local now = ns.RealSizeKey() == key
-            dd.label:SetText(L[ns.SIZE_NAMES[key]] .. (now and ("  " .. ns.AccentText("· " .. L["your group now"])) or ""))
-        end
-        sizes[#sizes + 1] = dd
+        sizes[#sizes + 1] = MarkLabel(dd, L[ns.SIZE_NAMES[key]], function()
+            return ns.RealSizeKey() == key
+        end, L["your group now"])
     end
     sizes[#sizes + 1] = UI.Note(c, L["This way you can have one layout for parties, another for ZG/AQ20 and another for 40-player raids. It switches automatically when you join or leave a group (in combat, it applies when combat ends)."])
+    sizes[#sizes + 1] = UI.Note(c, L["Disabled: Tile shows no frames and the Blizzard ones stay hidden."])
+
+    local battlegrounds = { Header(L["Battlegrounds"]) }
+    for _, bg in ipairs(ns.BATTLEGROUNDS) do
+        local dd = UI.Dropdown(c, ns.BattlegroundName(bg), SlotOptions,
+            function() return ns.CharProfiles().bg[bg.key] end,
+            function(v)
+                ns.CharProfiles().bg[bg.key] = v
+                ns.ActivateProfile()
+            end)
+        battlegrounds[#battlegrounds + 1] = MarkLabel(dd, ns.BattlegroundName(bg), function()
+            return ns.CurrentBattleground() == bg
+        end, L["you are here"])
+    end
 
     Cards(page, 1, {
         Header(L["Profile in use"]),
@@ -415,12 +453,15 @@ local function BuildProfiles(container)
         end },
     })
 
-    Cards(page, 2, {
-        sizes,
+    Cards(page, 1, {
         Header(L["Share"]),
         box,
         share,
         status,
+    })
+    Cards(page, 2, {
+        sizes,
+        battlegrounds,
     })
 end
 

@@ -904,16 +904,90 @@ local INIT_SNIPPET = [[
     header:CallMethod("InitButton", self:GetName())
 ]]
 
+-- Moving in combat. Insecure code cannot move the anchors then (they hold the
+-- secure headers), so a secure snippet on the handle places them where the
+-- mouse is released; meanwhile an outline follows the cursor.
+local HANDLE_GAP = 3
+
+-- mouse down: where the handle was grabbed (fraction of its size)
+local SNIPPET_DOWN = [[
+    if button ~= "LeftButton" then return end
+    grabX, grabY = self:GetMousePosition()
+]]
+-- mouse up: the anchor's top left goes where the grab point puts it. Not when
+-- the drag was a live one (out of combat, see "tile-live").
+local SNIPPET_UP = ([[
+    if button ~= "LeftButton" or not grabX or self:GetAttribute("tile-live") then
+        grabX, grabY = nil, nil
+        return
+    end
+    local w, h = self:GetWidth(), self:GetHeight()
+    local a = self:GetParent()
+    a:ClearAllPoints()
+    a:SetPoint("TOPLEFT", "$cursor", (1 - grabX) * w + %d, (1 - grabY) * h)
+    grabX, grabY = nil, nil
+]]):format(HANDLE_GAP)
+
+-- Outline shown while dragging in combat
+local ghost
+-- size of what moves with the anchor: its frames, and the pets when they are
+-- attached to the group (they hang from the pet anchor, at the same scale)
+local function ContentRect(a)
+    local frames = { a:GetChildren() }
+    if a == ns.anchor and ns.P.pets.attach then
+        for _, c in ipairs({ ns.petAnchor:GetChildren() }) do frames[#frames + 1] = c end
+    end
+    local l, r, t, b
+    for _, c in ipairs(frames) do
+        if c ~= a.handle and c ~= ns.petAnchor.handle and c:IsShown() then
+            local cl, cb, cw, ch = c:GetRect()
+            if cl and cw > 0 and ch > 0 then
+                l = l and math.min(l, cl) or cl
+                b = b and math.min(b, cb) or cb
+                r = r and math.max(r, cl + cw) or cl + cw
+                t = t and math.max(t, cb + ch) or cb + ch
+            end
+        end
+    end
+    if not l then return 40, 40 end
+    return r - a:GetLeft(), a:GetTop() - b
+end
+
+local function StartGhost(a)
+    if not ghost then
+        ghost = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
+        ghost:SetFrameStrata("TOOLTIP")
+        ghost:SetBackdrop({ bgFile = FLAT, edgeFile = FLAT, edgeSize = 1 })
+        ghost:SetScript("OnUpdate", function(self)
+            local cx, cy = GetCursorPosition()
+            local e = self:GetEffectiveScale()
+            self:ClearAllPoints()
+            self:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", cx / e + self.ox, cy / e + self.oy)
+        end)
+    end
+    local c = ns.ACCENT
+    ghost:SetBackdropColor(c[1], c[2], c[3], 0.15)
+    ghost:SetBackdropBorderColor(c[1], c[2], c[3], 1)
+    ghost:SetScale(a:GetScale())
+    ghost:SetSize(ContentRect(a))
+    local cx, cy = GetCursorPosition()
+    local e = a:GetEffectiveScale()
+    ghost.ox, ghost.oy = a:GetLeft() - cx / e, a:GetTop() - cy / e
+    ghost:Show()
+end
+
 local function CreateAnchor(name, label, posKey)
-    local a = CreateFrame("Frame", name, UIParent)
+    local a = CreateFrame("Frame", name, UIParent, "SecureFrameTemplate")
     a:SetSize(10, 10)
     a:SetMovable(true)
     a:SetClampedToScreen(true)
 
     -- drag handle: a small upright rectangle with grip dots (2 x 3), green on hover
-    local handle = CreateFrame("Button", nil, a, "BackdropTemplate")
+    local handle = CreateFrame("Button", nil, a, "SecureHandlerMouseUpDownTemplate,BackdropTemplate")
     handle:SetSize(16, 30)
-    handle:SetPoint("TOPRIGHT", a, "TOPLEFT", -3, 0)
+    handle:SetPoint("TOPRIGHT", a, "TOPLEFT", -HANDLE_GAP, 0)
+    handle:SetAttribute("_onmousedown", SNIPPET_DOWN)
+    handle:SetAttribute("_onmouseup", SNIPPET_UP)
     handle:SetBackdrop({ bgFile = FLAT, edgeFile = FLAT, edgeSize = 1 })
     handle:SetBackdropColor(0.08, 0.1, 0.15, 0.95)
     handle:SetBackdropBorderColor(0.16, 0.2, 0.27, 1)
@@ -941,27 +1015,45 @@ local function CreateAnchor(name, label, posKey)
     Paint(false)
     handle.label = label
     handle:RegisterForClicks("LeftButtonUp")
-    -- Move on mouse down (not OnDragStart): the drag threshold would leave a
-    -- gap between the cursor and the frames. If the frames did not move, it
-    -- was a click.
-    local function StopMoving(self)
-        if not self.moving then return end
-        self.moving = false
-        a:StopMovingOrSizing()
+    -- Out of combat: move on mouse down (not OnDragStart), the drag threshold
+    -- would leave a gap between the cursor and the frames. In combat: the
+    -- outline follows the cursor and the secure snippet places the frames on
+    -- release. If the frames did not move, it was a click.
+    local function SavePosition(self)
         local left, top = a:GetLeft(), a:GetTop()
         self.dragged = left ~= self.startLeft or top ~= self.startTop
         local p, _, rp, x, y = a:GetPoint(1)
-        ns.P.pos[posKey] = { p, "UIParent", rp, x, y }
+        local s = a:GetScale()
+        ns.db.pos[posKey] = { p, "UIParent", rp, x * s, y * s }
     end
-    handle:SetScript("OnMouseDown", function(self, button)
+    local function StopMoving(self)
+        if self.moving then
+            self.moving = false
+            a:StopMovingOrSizing()
+            if not InCombatLockdown() then self:SetAttribute("tile-live", nil) end
+            SavePosition(self)
+        elseif self.ghosting then
+            self.ghosting = false
+            ghost:Hide()
+            SavePosition(self)
+        end
+    end
+    handle.StopMoving = StopMoving
+    handle:HookScript("OnMouseDown", function(self, button)
         self.dragged = false
-        if button ~= "LeftButton" or InCombatLockdown() then return end
+        if button ~= "LeftButton" then return end
         self.startLeft, self.startTop = a:GetLeft(), a:GetTop()
-        self.moving = true
-        a:StartMoving()
+        if InCombatLockdown() then
+            self.ghosting = true
+            StartGhost(a)
+        else
+            self.moving = true
+            self:SetAttribute("tile-live", true)
+            a:StartMoving()
+        end
     end)
-    handle:SetScript("OnMouseUp", StopMoving)
-    handle:SetScript("OnHide", StopMoving)
+    handle:HookScript("OnMouseUp", StopMoving)
+    handle:HookScript("OnHide", StopMoving)
     -- click (without dragging): open the options, like /tile
     handle:SetScript("OnClick", function(self)
         if self.dragged then return end
@@ -979,6 +1071,7 @@ local function CreateAnchor(name, label, posKey)
         GameTooltip:Hide()
     end)
     handle:Hide()
+    handle:SetAlpha(0)   -- seen only with the mouse over the frames (see HandleFade)
     a.handle = handle
     a.posKey = posKey
     return a
@@ -1077,9 +1170,10 @@ end
 
 function ns.ApplyPositions()
     for _, a in ipairs({ ns.anchor, ns.petAnchor }) do
-        local p = ns.P.pos[a.posKey]
+        -- saved in screen units, placed in the profile's scale
+        local p, s = ns.db.pos[a.posKey], ns.P.layout.scale
         a:ClearAllPoints()
-        a:SetPoint(p[1], UIParent, p[3], p[4], p[5])
+        a:SetPoint(p[1], UIParent, p[3], p[4] / s, p[5] / s)
     end
 end
 
@@ -1087,29 +1181,90 @@ local function UpdateHandles()
     local name = ns.activeName or "?"
     ns.anchor.handle.title = ("Tile · %s"):format(name)
     ns.petAnchor.handle.title = (L["Pets · %s"]):format(name)
-    local unlocked = not ns.db.locked
-    ns.anchor.handle:SetShown(unlocked)
-    ns.petAnchor.handle:SetShown(unlocked and ns.P.pets.enabled and not ns.P.pets.attach)
+    -- the handles are secure: shown or hidden out of combat
+    ns.RunOOC("handles", function()
+        local unlocked = not ns.db.locked
+        ns.anchor.handle:SetShown(unlocked)
+        ns.petAnchor.handle:SetShown(unlocked and ns.P.pets.enabled and not ns.P.pets.attach)
+    end)
+end
+
+-- Unlocked, a handle shows only while the mouse is over it or over the
+-- frames it moves (the pets too when they hang from the group). Alpha, not
+-- Show/Hide: the handles are secure, and alpha also works in combat.
+local fadeFrame = CreateFrame("Frame")
+fadeFrame:Hide()
+local fadeWait = 0
+
+local function MouseOverContent(a)
+    for _, c in ipairs({ a:GetChildren() }) do
+        if c:IsShown() and c:IsMouseOver() then return true end
+    end
+    return false
+end
+
+local LINGER = 0.4   -- seconds it stays after the mouse leaves (to reach it)
+
+local function HandleFade()
+    if not ns.anchor then return end
+    local now = GetTime()
+    for _, a in ipairs({ ns.anchor, ns.petAnchor }) do
+        local h = a.handle
+        if h.moving or h.ghosting or MouseOverContent(a)
+            or (a == ns.anchor and ns.P.pets.attach and MouseOverContent(ns.petAnchor)) then
+            h.lastOver = now
+        end
+        h:SetAlpha(h.lastOver and now - h.lastOver < LINGER and 1 or 0)
+    end
+end
+
+fadeFrame:SetScript("OnUpdate", function(_, elapsed)
+    fadeWait = fadeWait - elapsed
+    if fadeWait > 0 then return end
+    fadeWait = 0.05
+    HandleFade()
+end)
+
+-- Combat is about to start: an out-of-combat drag ends here, while its
+-- attribute can still be cleared
+function ns.StopDrags()
+    if not ns.anchor then return end
+    for _, a in ipairs({ ns.anchor, ns.petAnchor }) do
+        if a.handle.moving then a.handle:StopMoving() end
+    end
 end
 
 -- Applies the whole active profile (out of combat)
 function ns.ApplyProfile()
     ns.RunOOC("profile", function()
         ns.CompileIndicators()
-        -- the header attributes below make Blizzard refresh the buttons right
-        -- away: they need the widgets of the new list before that
-        for _, b in ipairs(ns.buttons) do ns.BuildIndicators(b) end
+        -- hidden while the attributes change: a shown header lays out the
+        -- whole group again on each one. Showing it lays it out once.
+        ns.header:Hide()
+        ns.petHeader:Hide()
         ns.ApplyPositions()
         local scale = ns.P.layout.scale
         ns.anchor:SetScale(scale)
         ns.petAnchor:SetScale(scale)
+        -- also lays out every frame and builds its indicators
         SetHeaderLayout(ns.header, false)
         SetHeaderLayout(ns.petHeader, true)
         AnchorPets()
-        ns.header:Hide()
-        ns.header:Show()
-        ns.petHeader:Hide()
-        if ns.P.pets.enabled then ns.petHeader:Show() end
+        -- the header anchors its frames without clearing the old points: a
+        -- frame would keep the previous layout's anchor too (stairs)
+        for _, h in ipairs({ ns.header, ns.petHeader }) do
+            local i = 1
+            local b = h:GetAttribute("child1")
+            while b do
+                b:ClearAllPoints()
+                i = i + 1
+                b = h:GetAttribute("child" .. i)
+            end
+        end
+        if not ns.framesOff then
+            ns.header:Show()
+            if ns.P.pets.enabled then ns.petHeader:Show() end
+        end
         UpdateHandles()
         if ns.testing then ns.LayoutTest() end
         ns.UpdateAllButtons()
@@ -1117,11 +1272,10 @@ function ns.ApplyProfile()
 end
 
 function ns.SetLocked(locked)
-    if not locked and InCombatLockdown() then
-        return
-    end
     ns.db.locked = locked
     UpdateHandles()
+    fadeFrame:SetShown(not locked)
+    HandleFade()
     if ns.OnLockChanged then ns.OnLockChanged() end
 end
 
@@ -1222,8 +1376,8 @@ function ns.CreateFrames()
     ns.header = CreateHeader("TileHeader", ns.anchor, "SecureGroupHeaderTemplate", false)
     ns.petHeader = CreateHeader("TilePetHeader", ns.petAnchor, "SecureGroupPetHeaderTemplate", true)
     AnchorPets()
-    ns.header:Show()
-    if ns.P.pets.enabled then ns.petHeader:Show() end
+    ns.header:SetShown(not ns.framesOff)
+    ns.petHeader:SetShown(not ns.framesOff and ns.P.pets.enabled)
 
     ns.SetLocked(ns.db.locked)
 end
@@ -1430,7 +1584,7 @@ function ns.LayoutTest()
     -- "show in party", and sorts by "group by" and the name
     local anyGroup = false
     for g = 1, 8 do if LY.groups[g] then anyGroup = true end end
-    local hideAll = size == "party" and not LY.showParty
+    local hideAll = ns.framesOff or (size == "party" and not LY.showParty)
     local order = {}
     local go = GROUP_ORDERS[LY.groupBy] or GROUP_ORDERS.GROUP
     local n = 0
@@ -1497,7 +1651,8 @@ function ns.ToggleTest(force, size, followSize)
     if size then ns.testSize = size end
     if force ~= nil then ns.testing = force else ns.testing = not ns.testing end
     ns.testSize = ns.testSize or "raid20"
-    if followSize and ns.testing then ns.SetEditName(ns.CharProfiles()[ns.testSize]) end
+    local sizeProfile = ns.CharProfiles()[ns.testSize]
+    if followSize and ns.testing and sizeProfile ~= ns.OFF then ns.SetEditName(sizeProfile) end
     ns.db.testing, ns.db.testSize = ns.testing, ns.testSize   -- remembered after /reload
     if ns.testing and #testButtons == 0 then
         for i = 1, 40 do NewTestButton(ns.anchor, false, i) end

@@ -12,8 +12,11 @@ native auras, and profiles per group size.
   few clicks, or as "missing" warnings out of combat.
 - **Dispellable and typed debuffs**, boss debuffs, shields and incoming heals.
 - **Incoming heal square** (lights up while a heal is cast on the player) and **threat count square** (how many enemies are attacking them).
-- **Profiles per group size** (party, 10, 20, 40), with a test mode that
-  simulates each size.
+- **Profiles per group size** (party, 10, 20, 40) and per battleground
+  (Warsong Gulch, Arathi Basin, Alterac Valley), or Disabled to show no
+  frames there. A test mode simulates each size.
+- **Move the frames in combat too**: the handle shows when the mouse is over
+  the frames; one position for every profile.
 - **Instance guide**: bosses and their debuffs per dungeon and raid.
 - Range fading, status texts (dead, offline, resurrecting, AFK...), ready
   check, role, leader and raid markers, pets.

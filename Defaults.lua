@@ -90,14 +90,41 @@ ns.SIZE_NAMES = {
 }
 ns.SIZE_TEST = { party = 5, raid10 = 10, raid20 = 20, raid40 = 40 }
 
+-- Value of a group size or battleground that shows no frames. Never a
+-- profile name: names cannot be empty.
+ns.OFF = ""
+
+-- Battlegrounds with their own profile choice (per character).
+-- maps: instance IDs (GetInstanceInfo, 8th value); the remade maps count too.
+-- name: used when the game has no name for the map.
+-- size: group size whose profile a character starts with here
+ns.BATTLEGROUNDS = {
+    { key = "wsg", maps = { 489, 2106 }, name = "Warsong Gulch", size = "raid10" },
+    { key = "ab", maps = { 529, 2107 }, name = "Arathi Basin", size = "raid20" },
+    { key = "av", maps = { 30 }, name = "Alterac Valley", size = "raid40" },
+}
+ns.BG_BY_MAP = {}
+for _, bg in ipairs(ns.BATTLEGROUNDS) do
+    for _, id in ipairs(bg.maps) do ns.BG_BY_MAP[id] = bg end
+end
+
+-- Name of a battleground in the game's language
+function ns.BattlegroundName(bg)
+    local name = GetRealZoneText(bg.maps[1])
+    return name ~= "" and name or bg.name
+end
+
 -------------------------------------------------------------------------------
 -- Profile
 -------------------------------------------------------------------------------
+-- Where the frames go, the same for every profile (TileDB.pos). Offsets in
+-- screen units: the profile's scale does not move them.
+ns.DEFAULT_POS = {
+    main = { "TOPLEFT", "UIParent", "TOPLEFT", 40, -260 },
+    pets = { "TOPLEFT", "UIParent", "TOPLEFT", 40, -560 },
+}
+
 ns.profileDefaults = {
-    pos = {
-        main = { "TOPLEFT", "UIParent", "TOPLEFT", 40, -260 },
-        pets = { "TOPLEFT", "UIParent", "TOPLEFT", 40, -560 },
-    },
     layout = {
         width = 76,
         height = 42,

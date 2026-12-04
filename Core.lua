@@ -317,11 +317,45 @@ function ns.CharProfiles()
         if not c[k] then
             -- a character that never chose: Clear (the look Tile starts with), if it exists
             c[k] = ns.db.profiles.Clear and "Clear" or "Default"
-        elseif not ns.db.profiles[c[k]] then
+        elseif c[k] ~= ns.OFF and not ns.db.profiles[c[k]] then
             c[k] = "Default"
         end
     end
+    -- battlegrounds: a character that never chose starts with what its group
+    -- size there uses
+    c.bg = c.bg or {}
+    for _, bg in ipairs(ns.BATTLEGROUNDS) do
+        local v = c.bg[bg.key]
+        if not v then
+            c.bg[bg.key] = c[bg.size]
+        elseif v ~= ns.OFF and not ns.db.profiles[v] then
+            c.bg[bg.key] = "Default"
+        end
+    end
     return c
+end
+
+-- Battleground the player is in (ns.BATTLEGROUNDS entry), or nil
+function ns.CurrentBattleground()
+    local _, instanceType, _, _, _, _, _, mapID = GetInstanceInfo()
+    if instanceType ~= "pvp" then return nil end
+    return ns.BG_BY_MAP[mapID]
+end
+
+-- What this character uses right now: a profile name or ns.OFF. Test mode
+-- simulates a group size, never a battleground.
+function ns.AssignedProfile()
+    local c = ns.CharProfiles()
+    if not ns.testing then
+        local bg = ns.CurrentBattleground()
+        if bg then return c.bg[bg.key] end
+    end
+    return c[ns.SizeKey()]
+end
+
+-- No frames right now (in test mode: the simulated size is disabled)
+function ns.FramesOff()
+    return ns.AssignedProfile() == ns.OFF
 end
 
 -- Real group size (ignoring test mode)
@@ -344,7 +378,11 @@ end
 -- the options: that way every change is visible at once.
 function ns.ActiveProfileName()
     if ns.testing and ns.editName and ns.db.profiles[ns.editName] then return ns.editName end
-    return ns.CharProfiles()[ns.SizeKey()]
+    local name = ns.AssignedProfile()
+    if ns.db.profiles[name] then return name end
+    -- no frames: the loaded profile stays, nothing to rebuild
+    if ns.activeName and ns.db.profiles[ns.activeName] then return ns.activeName end
+    return "Default"
 end
 
 -- Profile being edited in the options (the active one by default)
@@ -361,9 +399,9 @@ function ns.SetEditName(name)
 end
 
 function ns.ActivateProfile(force)
-    local name = ns.ActiveProfileName()
-    if name == ns.activeName and not force then return end
-    ns.activeName = name
+    local name, off = ns.ActiveProfileName(), ns.FramesOff()
+    if name == ns.activeName and off == ns.framesOff and not force then return end
+    ns.activeName, ns.framesOff = name, off
     ns.P = ns.db.profiles[name]
     if ns.header and ns.ApplyProfile then ns.ApplyProfile() end
     if ns.OnProfileChanged then ns.OnProfileChanged() end
@@ -426,6 +464,7 @@ function ns.ImportProfile(text)
     end
     -- missing settings get their defaults (and older exports their updates)
     ns.FixProfile(data)
+    data.pos = nil   -- older exports: the position is no longer part of a profile
     local p = ns.EP()
     wipe(p)
     for k, v in pairs(data) do p[k] = v end
@@ -495,6 +534,17 @@ ev:SetScript("OnEvent", function(self, event, arg1)
         ns.editName = editing and ns.db.profiles[editing] and editing or nil
         ns.activeName = ns.ActiveProfileName()
         ns.P = ns.db.profiles[ns.activeName]
+        if not ns.db.pos then
+            -- the position used to be kept per profile: the one in use now stays
+            local s = ns.P.layout.scale
+            ns.db.pos = {}
+            for k, d in pairs(ns.DEFAULT_POS) do
+                local p = ns.P.pos and ns.P.pos[k]
+                ns.db.pos[k] = p and { p[1], "UIParent", p[3], p[4] * s, p[5] * s } or ns.DeepCopy(d)
+            end
+            for _, prof in pairs(ns.db.profiles) do prof.pos = nil end
+        end
+        ns.framesOff = ns.FramesOff()
         ns.CreateFrames()
         -- test mode is remembered too
         if ns.db.testing then ns.ToggleTest(true, ns.db.testSize) end
@@ -502,17 +552,9 @@ ev:SetScript("OnEvent", function(self, event, arg1)
     elseif event == "PLAYER_ENTERING_WORLD" or event == "GROUP_ROSTER_UPDATE" then
         if ns.header then ns.ActivateProfile() end
     elseif event == "PLAYER_REGEN_DISABLED" then
-        -- frames cannot be moved in combat: lock them and unlock them again after
-        if ns.db and not ns.db.locked then
-            ns.SetLocked(true)
-            ns.unlockAfterCombat = true
-        end
+        if ns.StopDrags then ns.StopDrags() end
         if ns.UpdateAllButtons then ns.UpdateAllButtons() end
     elseif event == "PLAYER_REGEN_ENABLED" then
-        if ns.unlockAfterCombat then
-            ns.unlockAfterCombat = nil
-            ns.SetLocked(false)
-        end
         local order = ns.pendingOrder
         ns.pendingOrder = {}
         for _, key in ipairs(order) do
@@ -538,7 +580,7 @@ SlashCmdList.TILE = function(msg)
         ns.ToggleTest(nil, nil, true)
     elseif msg == "reset" then
         ns.RunOOC("reset", function()
-            ns.P.pos = ns.DeepCopy(ns.profileDefaults.pos)
+            ns.db.pos = ns.DeepCopy(ns.DEFAULT_POS)
             ns.ApplyPositions()
         end)
     else

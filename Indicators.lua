@@ -113,9 +113,12 @@ end
 -- Indicators of the active profile
 -------------------------------------------------------------------------------
 ns.compiled = {}
+-- settings signature of each indicator (see NativeKey), redone on every compile
+local settingsSig = {}
 
 function ns.CompileIndicators()
     wipe(ns.compiled)
+    wipe(settingsSig)
     for i, cfg in ipairs(ns.P.indicators) do
         -- a spell list with every spell turned off watches nothing
         local watchesNothing = cfg.kind == "aura" and cfg.watch == "spells" and not UnitMeasure(cfg)
@@ -636,9 +639,15 @@ local function Sig(v, out)
     return out
 end
 
+-- The settings part is the same on every frame: worked out once per compile
 local function NativeKey(w, cfg)
-    local filter, candidates, sort = Query(cfg)
-    return table.concat(Sig({ cfg, ns.P.dispelColors, ns.P.general, filter, candidates, sort, w:GetFrameLevel() }, {}))
+    local s = settingsSig[cfg]
+    if not s then
+        local filter, candidates, sort = Query(cfg)
+        s = table.concat(Sig({ cfg, ns.P.dispelColors, ns.P.general, filter, candidates, sort }, {}))
+        settingsSig[cfg] = s
+    end
+    return s .. w:GetFrameLevel()
 end
 
 -- Out of combat only: containers cannot be created in combat
