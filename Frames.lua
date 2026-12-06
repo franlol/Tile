@@ -716,9 +716,10 @@ end
 
 function ns.UpdateRaidIcon(b)
     if not ElementOn("raidIcon") then b.raidIcon:Hide() return end
-    local idx = R(GetRaidTargetIndex(b.unit))
-    if idx and SetRaidTargetIconTexture then
-        SetRaidTargetIconTexture(b.raidIcon, idx)
+    -- the index can be secret; SetSpriteSheetCell takes it as is
+    local idx = GetRaidTargetIndex(b.unit)
+    if S(idx) or idx then
+        b.raidIcon:SetSpriteSheetCell(idx, 4, 4)
         b.raidIcon:Show()
     else
         b.raidIcon:Hide()
@@ -1518,7 +1519,7 @@ local function FillTest(b)
     b.leader:SetShown(PV.icons and E.leader.show and i == 1 and not b.isPet)
     b.leader:SetTexture("Interface\\GroupFrame\\UI-Group-LeaderIcon")
     b.raidIcon:SetShown(PV.icons and E.raidIcon.show and i == 2 and not b.isPet)
-    if SetRaidTargetIconTexture then SetRaidTargetIconTexture(b.raidIcon, 8) end
+    b.raidIcon:SetSpriteSheetCell(8, 4, 4)
     -- simulated ready check: almost everyone ready, some waiting and some not
     local rstate = (i % 7 == 0) and "notready" or ((i % 5 == 3) and "waiting" or "ready")
     b.ready:SetShown(PV.ready and E.ready.show and not b.isPet and SetReadyIcon(b.ready, rstate))
