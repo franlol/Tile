@@ -173,8 +173,26 @@ function ns.PointAnchor(b, point)
     return b
 end
 
-local function PlaceText(fs, t, b)
-    ns.StyleText(fs, t, ns.PointAnchor(b, t.point))
+-- One shared font per frame text (name, status, health). Every frame's text
+-- inherits it, so frames created later (on joining a group) use a font that
+-- is already loaded, and a font change reaches every frame at once.
+local TEXT_FONTS = {
+    name = CreateFont("TileNameFont"),
+    status = CreateFont("TileStatusFont"),
+    health = CreateFont("TileHealthFont"),
+}
+
+function ns.ApplyTextFonts()
+    local T = ns.P.texts
+    for key, fontObject in pairs(TEXT_FONTS) do
+        local font, outline = ns.FontOf(T[key])
+        ns.SetFont(fontObject, font, T[key].size or 10, outline)
+    end
+end
+
+local function PlaceText(fs, t, b, key)
+    fs:SetFontObject(TEXT_FONTS[key])
+    ns.AnchorText(fs, t, ns.PointAnchor(b, t.point))
     fs:SetShown(t.show)
 end
 
@@ -302,10 +320,11 @@ function ns.LayoutButton(b, isPet)
     b.power:SetPoint("BOTTOMRIGHT", -1, 1)
     b.power:SetHeight(B.powerHeight)
 
-    PlaceText(b.name, T.name, b)
+    ns.ApplyTextFonts()
+    PlaceText(b.name, T.name, b, "name")
     b.name:SetWidth(math.max(10, w * T.name.width / 100))
-    PlaceText(b.status, T.status, b)
-    PlaceText(b.hpText, T.health, b)
+    PlaceText(b.status, T.status, b, "status")
+    PlaceText(b.hpText, T.health, b, "health")
 
     PlaceElement(b.role, E.role, b)
     PlaceElement(b.leader, E.leader, b)
@@ -1324,26 +1343,17 @@ gev:SetScript("OnEvent", function(_, event)
     end
 end)
 
--- Applies the text fonts again (via a standard font, so the game really
--- reloads them) and sets the texts again. Font strings are not protected:
--- safe in combat.
-local TEXT_KEYS = { name = "name", status = "status", hpText = "health" }
+-- Applies the shared text fonts again (via a standard font, so the game
+-- really reloads them; every frame's text follows) and sets the texts
+-- again. Safe in combat.
 function ns.RefreshFonts()
     if not ns.P then return end
     local T = ns.P.texts
-    for _, b in ipairs(ns.buttons) do
-        for field, key in pairs(TEXT_KEYS) do
-            local fs, t = b[field], T[key]
-            if fs and t then
-                local text = fs:GetText()
-                fs:SetText("")
-                local font, outline = ns.FontOf(t)
-                pcall(fs.SetFont, fs, STANDARD_TEXT_FONT, t.size or 10, outline)
-                ns.SetFont(fs, font, t.size or 10, outline)
-                fs:SetText(text)
-            end
-        end
+    for key, fontObject in pairs(TEXT_FONTS) do
+        local _, outline = ns.FontOf(T[key])
+        pcall(fontObject.SetFont, fontObject, STANDARD_TEXT_FONT, T[key].size or 10, outline or "")
     end
+    ns.ApplyTextFonts()
     ns.UpdateAllButtons()
 end
 

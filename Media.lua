@@ -116,6 +116,11 @@ end
 function ns.StyleText(fs, t, anchor, dx, dy)
     local font, outline = ns.FontOf(t)
     ns.SetFont(fs, font, t.size or 10, outline)
+    ns.AnchorText(fs, t, anchor, dx, dy)
+end
+
+-- Position and alignment only
+function ns.AnchorText(fs, t, anchor, dx, dy)
     fs:ClearAllPoints()
     local p = t.point or "CENTER"
     fs:SetPoint(p, anchor, p, (t.x or 0) + (dx or 0), (t.y or 0) + (dy or 0))
