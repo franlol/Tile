@@ -1619,8 +1619,8 @@ local function BuildCatalog(container)
         end
         local origin = catOrigin[g.key] or g.origin
         local mode = (g.auraType == "HELPFUL") and (catMode[g.key] or g.mode or "present") or "present"
-        local new = ns.CatalogMakeIndicators(g, entries, origin, mode)
         local list = ns.EP().indicators
+        local new = ns.CatalogMakeIndicators(g, entries, origin, mode, list)
         local names = {}
         for _, ind in ipairs(new) do
             table.insert(list, ind)

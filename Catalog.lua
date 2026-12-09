@@ -25,6 +25,8 @@ local function S(class, key, note, extra)
 end
 
 ns.CLASS_NAMES.GENERAL = "General"
+-- racial abilities: by name, so a race Forever does not have just finds nothing
+ns.CLASS_NAMES.RACIAL = "Racials"
 
 ns.Catalog = {
     {
@@ -118,7 +120,7 @@ ns.Catalog = {
         key = "externals",
         icon = 10060,
         name = "Boosts and utility",
-        desc = "Useful buffs cast on other players.",
+        desc = "Useful buffs cast on other players, and racial boosts.",
         auraType = "HELPFUL",
         origin = "any",
         defaults = { type = "icons", point = "RIGHT", x = -2, y = 0, width = 11, height = 11,
@@ -128,6 +130,11 @@ ns.Catalog = {
             S("DRUID", 29166, "Innervate", { rec = true }),
             S("PALADIN", 1044, "Blessing of Freedom", { rec = true }),
             S("WARLOCK", 20707, "Soulstone", { rec = true }),
+            S("RACIAL", "Blood Fury", "Orc"),
+            S("RACIAL", "Berserking", "Troll"),
+            S("RACIAL", "Stoneform", "Dwarf"),
+            S("RACIAL", "Will of the Forsaken", "Undead"),
+            S("RACIAL", "Perception", "Human"),
         },
     },
 }
@@ -142,10 +149,68 @@ end
 
 ns.ORIGIN_LABEL = { mine = "mine", others = "others", any = "all" }
 
+-- Look of an indicator: what is copied from the player's own one. Spells,
+-- name, origin, mode and position stay the group's.
+local LOOK = { "width", "height", "iconFit", "showBorder", "borderColor", "borderSize", "dispelColor",
+    "swipe", "swipeStyle", "swipeColor", "swipeSpark", "sparkColor", "timer", "stacks",
+    "timerText", "stacksText" }
+local LOOK_ICONS = { "max", "grow", "spacing" }
+
+-- Same family of widget: one icon and several icons look alike
+local function Family(t)
+    return (t == "icon" or t == "icons") and "icon" or t
+end
+
+-- The player's indicator to copy the look from: one of their own (a buff
+-- list) of the same family; best one that already watches a spell of the
+-- group, then the same type, then the last one in the list
+local function LookModel(g, list, t)
+    -- the group's spells: their keys and every ID they have
+    local inGroup = {}
+    for _, e in ipairs(g.spells) do
+        local key = ns.CatalogKey(e)
+        inGroup[key] = true
+        for _, id in ipairs(ns.KeyIDs(key)) do inGroup[id] = true end
+    end
+    local function SharesSpell(ind)
+        for _, key in ipairs(ind.spells or {}) do
+            if inGroup[key] then return true end
+            for _, id in ipairs(ns.KeyIDs(key)) do
+                if inGroup[id] then return true end
+            end
+        end
+        return false
+    end
+    local best, bestScore = nil, 0
+    for i, ind in ipairs(list) do
+        if ind.kind == "aura" and ind.watch == "spells" and Family(ind.type) == Family(t)
+            and not ns.IndicatorUnitMeasure(ind) then
+            local score = 1 + i / 1000
+            if ind.type == t then score = score + 1 end
+            if SharesSpell(ind) then score = score + 2 end
+            if score > bestScore then best, bestScore = ind, score end
+        end
+    end
+    return best
+end
+
+local function CopyLook(ind, model)
+    for _, k in ipairs(LOOK) do
+        if model[k] ~= nil then ind[k] = ns.DeepCopy(model[k]) end
+    end
+    if ind.type == "icons" and model.type == "icons" then
+        for _, k in ipairs(LOOK_ICONS) do
+            if model[k] ~= nil then ind[k] = model[k] end
+        end
+    end
+end
+
 -- Creates indicators from a catalog group.
 -- entries: chosen entries · origin: mine | others | any · mode: present | missing
+-- current: the profile's indicators; the new ones take the look of the
+-- closest one of them (nil: the group's own look)
 -- Returns the list of new indicators (one, or one per family when "missing").
-function ns.CatalogMakeIndicators(g, entries, origin, mode)
+function ns.CatalogMakeIndicators(g, entries, origin, mode, current)
     local out = {}
     local function Make(name, list)
         local ind = ns.DeepCopy(g.defaults)
@@ -160,6 +225,8 @@ function ns.CatalogMakeIndicators(g, entries, origin, mode)
             ind.type = (ind.type == "icons") and "icon" or ind.type
             ind.onlyOOC = true
         end
+        local model = current and LookModel(g, current, ind.type)
+        if model then CopyLook(ind, model) end
         table.insert(out, ns.FixIndicator(ind))
     end
     if mode == "missing" then
