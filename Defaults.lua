@@ -265,6 +265,7 @@ ns.profileDefaults = {
 -- Indicators
 -- kind: aura (custom) | raiddebuff (boss debuff) | debuffs
 --       | heal (incoming heal square) | threat (threat count square)
+--       | private (boss mechanics the game draws itself)
 -- type: icon | icons | square | bar | text | border | overlay
 -------------------------------------------------------------------------------
 ns.indicatorDefaults = {
@@ -354,6 +355,7 @@ end
 
 function ns.BuiltinIndicators()
     return {
+        ns.PrivateIndicator(),
         Ind { name = L["Boss debuff"], kind = "raiddebuff", type = "icon",
             point = "CENTER", x = 0, y = -3, width = 20, height = 20,
             timer = true, stacks = true, dispelColor = true, mine = false },
@@ -366,6 +368,14 @@ function ns.BuiltinIndicators()
             width = 2, mine = false, others = false, dispelColor = true },
         ns.RestIndicator(),
     }
+end
+
+-- Private auras: boss mechanics no addon can read; the game draws them in
+-- the indicator's place. Same spot as the boss debuff, in front of it.
+function ns.PrivateIndicator()
+    return Ind { name = L["Private auras"], kind = "private", type = "icons", mine = false,
+        point = "CENTER", x = 0, y = -3, width = 20, height = 20, max = 2, grow = "RIGHT", spacing = 1,
+        timer = false, stacks = false, swipe = true }
 end
 
 -- Incoming heal: a square that lights up while someone casts a heal on the player
@@ -496,6 +506,9 @@ ns.PRESET_PROFILES = {
         },
         indicators = function()
             return {
+                { name = L["Private auras"], kind = "private", type = "icons", mine = false,
+                    point = "CENTER", x = 0, y = 0, width = 16, height = 16, max = 2, grow = "RIGHT", spacing = 1,
+                    timer = false, stacks = false, swipe = true },
                 { name = L["Boss debuff"], kind = "raiddebuff", type = "icon", mine = false,
                     point = "CENTER", x = 0, y = 0, width = 16, height = 16, timer = true, dispelColor = false },
                 { name = "Debuffs", kind = "debuffs", type = "icons", mine = false, onlyDispellable = false,
@@ -581,6 +594,7 @@ function ns.FixProfile(p)
     local hadBottomRev = p.bottomRev ~= nil
     local hadSquares = p.squaresRev ~= nil
     local hadTooltipRev = p.tooltipRev ~= nil
+    local hadPrivateRev = p.privateRev ~= nil
     ns.CopyDefaults(ns.profileDefaults, p)
     -- the old "No text" health format is now the Show box turned off
     local ht = p.texts.health
@@ -656,6 +670,25 @@ function ns.FixProfile(p)
     if not hadTooltipRev then
         p.bars.showTooltip = false
         p.tooltipRev = 1
+    end
+    -- profiles from before private auras get them, on: right before the boss
+    -- debuff, with its place and size (they are boss debuffs it cannot show)
+    if not hadPrivateRev then
+        local has, at = false, nil
+        for i, ind in ipairs(inds) do
+            if ind.kind == "private" then has = true end
+            if not at and ind.kind == "raiddebuff" then at = i end
+        end
+        if not has then
+            local ind = ns.FixIndicator(ns.PrivateIndicator())
+            local boss = at and inds[at]
+            if boss then
+                ind.point, ind.x, ind.y = boss.point, boss.x, boss.y
+                ind.width, ind.height = boss.width, boss.height
+            end
+            table.insert(inds, at or 1, ind)
+        end
+        p.privateRev = 1
     end
     return p
 end

@@ -13,6 +13,9 @@
 --   · Shield or incoming heal bars: unit data.
 --   · Unit squares (kind heal / threat): a heal being cast on the player,
 --     and how many enemies are attacking them.
+--   · Private auras (kind private): boss mechanics hidden from every aura
+--     API. The addon gives the game one empty frame per aura and the game
+--     draws the icon in it (C_UnitAuras.AddPrivateAuraAnchor).
 -- Test mode draws sample auras with the same pieces.
 -------------------------------------------------------------------------------
 
@@ -21,6 +24,8 @@ local L = ns.L
 local S, R = ns.S, ns.R
 
 local GetAuraDataByIndex = C_UnitAuras and C_UnitAuras.GetAuraDataByIndex
+local AddPrivateAuraAnchor = C_UnitAuras and C_UnitAuras.AddPrivateAuraAnchor
+local RemovePrivateAuraAnchor = C_UnitAuras and C_UnitAuras.RemovePrivateAuraAnchor
 
 local FLAT = "Interface\\Buttons\\WHITE8X8"
 local DISPEL_KINDS = { "Magic", "Curse", "Disease", "Poison" }
@@ -89,16 +94,21 @@ local function UnitSquare(cfg)
 end
 ns.IndicatorUnitSquare = UnitSquare
 
+-- Private auras: drawn by the game itself, the addon only places them
+local function Private(cfg)
+    return cfg.kind == "private"
+end
+
 -- Shows debuffs with a type (magic, poison...): its color can come from the type
 local function Typed(cfg)
-    if UnitSquare(cfg) then return false end
+    if UnitSquare(cfg) or Private(cfg) then return false end
     return cfg.kind ~= "aura" or cfg.watch == "dispellable" or cfg.watch == "debuffTypes"
 end
 ns.IndicatorTyped = Typed
 
 local function WidgetType(cfg)
     if cfg.kind == "raiddebuff" then return "icon" end
-    if cfg.kind == "debuffs" then return "icons" end
+    if cfg.kind == "debuffs" or Private(cfg) then return "icons" end
     if cfg.kind == "heal" then return "fill" end
     if cfg.kind == "threat" then return "square" end
     return cfg.type
@@ -652,7 +662,7 @@ end
 
 -- Out of combat only: containers cannot be created in combat
 local function AttachNative(b, w, cfg)
-    if b.testIndex or Missing(cfg) or UnitMeasure(cfg) or UnitSquare(cfg) then
+    if b.testIndex or Missing(cfg) or UnitMeasure(cfg) or UnitSquare(cfg) or Private(cfg) then
         if w.native then
             w.native:Hide()
             w.native:SetUnit("none")
@@ -890,6 +900,86 @@ local function LayoutWidget(w, cfg, b)
     end
 end
 
+-------------------------------------------------------------------------------
+-- Private auras: one empty slot frame per aura (1st, 2nd...), laid out like
+-- the icons. The game shows the unit's Nth private aura in the Nth slot.
+-------------------------------------------------------------------------------
+local function ClearPrivateAnchors(p)
+    for _, slot in ipairs(p.slots) do
+        if slot.anchorID then
+            if RemovePrivateAuraAnchor then pcall(RemovePrivateAuraAnchor, slot.anchorID) end
+            slot.anchorID = nil
+        end
+    end
+    p.unit = nil
+end
+
+-- The slots follow the button's unit (nil: none)
+local function SetPrivateUnit(w, unit)
+    local p = w.priv
+    if not p or not p.active or p.unit == unit then return end
+    ClearPrivateAnchors(p)
+    p.unit = unit
+    if not unit or not AddPrivateAuraAnchor then return end
+    local cfg = p.cfg
+    for i = 1, cfg.max do
+        local slot = p.slots[i]
+        local ok, id = pcall(AddPrivateAuraAnchor, {
+            unitToken = unit,
+            auraIndex = i,
+            parent = slot,
+            showCooldownFrame = cfg.swipe ~= false,
+            showCooldownEdge = false,
+            showCountdownNumbers = cfg.timer and true or false,
+            showDispelIcon = false,
+            isContainer = false,
+            iconInfo = {
+                iconAnchor = { point = "CENTER", relativeTo = slot, relativePoint = "CENTER",
+                    offsetX = 0, offsetY = 0 },
+                iconWidth = cfg.width,
+                iconHeight = cfg.height,
+            },
+        })
+        if ok then slot.anchorID = id end
+    end
+end
+
+-- The widget goes back to the pool: its slots stop showing auras
+local function ReleasePrivate(w)
+    local p = w.priv
+    if not p then return end
+    ClearPrivateAnchors(p)
+    for _, slot in ipairs(p.slots) do slot:Hide() end
+    p.active, p.cfg = false, nil
+end
+
+-- Out of combat (when applying the profile): places the slots and anchors them
+local function AttachPrivate(b, w, cfg)
+    if b.testIndex or not Private(cfg) then return end
+    local p = w.priv
+    if not p then
+        p = { slots = {} }
+        w.priv = p
+    end
+    for i = 1, math.max(cfg.max, #p.slots) do
+        local slot = p.slots[i]
+        if not slot and i <= cfg.max then
+            slot = CreateFrame("Frame", nil, w:GetParent())
+            p.slots[i] = slot
+        end
+        if slot then
+            slot:ClearAllPoints()
+            local x, y = GrowOffset(cfg, i)
+            slot:SetPoint(cfg.point, w, cfg.point, x, y)
+            slot:SetSize(cfg.width, cfg.height)
+            slot:SetFrameLevel(w:GetFrameLevel())
+            slot:SetShown(i <= cfg.max)
+        end
+    end
+    p.cfg, p.active = cfg, true
+    SetPrivateUnit(w, b.unit)
+end
+
 local function HideWidget(w)
     if not w then return end
     for _, ic in ipairs(w.icons or {}) do ic:Hide() end
@@ -905,6 +995,7 @@ function ns.BuildIndicators(b)
     for _, w in pairs(b.ind) do
         HideWidget(w)
         if w.native then w.native:Hide() end
+        ReleasePrivate(w)
         local p = b.pool[w.wtype]
         if not p then p = {} b.pool[w.wtype] = p end
         table.insert(p, w)
@@ -930,6 +1021,7 @@ function ns.BuildIndicators(b)
         w:SetFrameLevel(b.overlay:GetFrameLevel() + (wt == "border" and 1 or (3 + layer * 3)))
         b.ind[c.index] = w
         AttachNative(b, w, cfg)
+        AttachPrivate(b, w, cfg)
     end
     -- the leftover ones are no longer used: their containers, without a unit
     for _, p in pairs(b.pool) do
@@ -945,7 +1037,7 @@ function ns.BuildIndicators(b)
     if ns.AnchorHealth then ns.AnchorHealth(b, b.powerShown) end
 end
 
--- The button's unit changed: the containers follow the new one
+-- The button's unit changed: the containers and private aura slots follow the new one
 function ns.SetIndicatorsUnit(b, unit)
     for _, w in pairs(b.ind or {}) do
         if w.native then
@@ -953,6 +1045,7 @@ function ns.SetIndicatorsUnit(b, unit)
             w.native:SetUnit(unit or "none")
             w.nativeUnit = unit
         end
+        SetPrivateUnit(w, unit)
     end
 end
 
@@ -1260,6 +1353,9 @@ function ns.UpdateAuras(b)
                 w.nativeUnit = unit
             end
             w.native:SetShown(not (cfg.onlyOOC and inCombat))
+        elseif Private(cfg) then
+            HideWidget(w)
+            SetPrivateUnit(w, unit)
         elseif UnitMeasure(cfg) then
             if cfg.onlyOOC and inCombat then HideWidget(w) else ShowUnitBar(w, unit, cfg) end
         elseif c.kind == "heal" then
@@ -1361,6 +1457,15 @@ function ns.TestAuras(b, i, all)
                     list[k].icon = (k == 1) and 136016 or 136207
                 end
                 PaintIcons(w, cfg, list)
+            elseif Private(cfg) then
+                if i % 6 == 3 or focus then
+                    local list = {}
+                    for k = 1, focus and cfg.max or 1 do
+                        list[k] = Fake(nil, k)
+                        list[k].applications = 0
+                    end
+                    PaintIcons(w, cfg, list)
+                end
             end
         end
     end

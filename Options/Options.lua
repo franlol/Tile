@@ -802,7 +802,7 @@ end
 -- Indicators
 -------------------------------------------------------------------------------
 local selInd = 1
-local KIND_LABEL = { aura = "", raiddebuff = "boss", debuffs = "debuffs", heal = "", threat = "" }
+local KIND_LABEL = { aura = "", raiddebuff = "boss", debuffs = "debuffs", heal = "", threat = "", private = "private" }
 local TYPE_LABEL = { icon = "icon", icons = "icons", square = "square", bar = "bar", text = "text",
     border = "border", overlay = "tint" }
 
@@ -816,7 +816,7 @@ end
 
 local function EffType(ind)
     if ind.kind == "raiddebuff" then return "icon" end
-    if ind.kind == "debuffs" then return "icons" end
+    if ind.kind == "debuffs" or ind.kind == "private" then return "icons" end
     if ns.IndicatorUnitSquare(ind) then return "square" end
     return ind.type
 end
@@ -902,6 +902,8 @@ local function BuildIndicators(container)
     local function K() local s = Sel() return s and s.kind end
     local function T() local s = Sel() return s and EffType(s) end
     local function isAura() return K() == "aura" end
+    -- private auras: the game draws them (no own border, fonts or sweep style)
+    local function isPriv() return K() == "private" end
     -- frame border / tint over health: they cover the whole frame (no position or size)
     local function frameT() local t = T() return t == "border" or t == "overlay" end
     local function notDispel() return not frameT() end
@@ -928,7 +930,7 @@ local function BuildIndicators(container)
         if frameT() then return false end
         return notDispel() and not isMissing()
     end
-    local function hasText() return timed() end
+    local function hasText() return timed() and not isPriv() end
     -- border or tint that shows debuffs (the ones with a type)
     local function typeIconT() return frameT() and ns.IndicatorTyped(Sel()) end
     local function typeIconOn() return Sel().typeIcon end
@@ -1229,7 +1231,7 @@ local function BuildIndicators(container)
     end
 
     local function sized() return rect() or iconLike() end
-    local function borderT() local t = T() return notDispel() and t ~= "text" end
+    local function borderT() local t = T() return notDispel() and t ~= "text" and not isPriv() end
     local function borderOn() return Sel().showBorder ~= false end
     local function typedIcon() return iconLike() and ns.IndicatorTyped(Sel()) end
     local function typedFrame() return frameT() and ns.IndicatorTyped(Sel()) end
@@ -1238,6 +1240,7 @@ local function BuildIndicators(container)
     local function ColorSource() return { { true, L["By type"] }, { false, L["Custom"] } } end
     local function sweepT() local t = T() return timed() and (t == "icon" or t == "icons" or t == "square") end
     local function sweepOn() return Sel().swipe ~= false end
+    local function sweepStyleT() return sweepT() and not isPriv() end
 
     local DISPEL_TYPES = {
         { "Magic", ns.DispelLabel("Magic", L["Magic"]) }, { "Curse", ns.DispelLabel("Curse", L["Curse"]) },
@@ -1313,6 +1316,9 @@ local function BuildIndicators(container)
         HeaderIf(L["What it watches"], function() return K() == "raiddebuff" end),
         UI.Note(c, L["Shows the most important boss debuff on the player. The game decides which ones are boss debuffs."]),
 
+        HeaderIf(L["What it watches"], isPriv),
+        UI.Note(c, L["Boss mechanics the game hides from addons. The game draws them itself: only their place, size and number can be changed. They only appear in raids and dungeons."]),
+
         HeaderIf(L["What it watches"], function() return K() == "debuffs" end),
         UI.Check(c, L["Only the ones I can dispel"], IB("onlyDispellable")),
 
@@ -1332,7 +1338,8 @@ local function BuildIndicators(container)
         WE(UI.Attach(UI.Segmented(c, L["Image fit"], {
             { "crop", L["Crop"] },
             { "stretch", L["Stretch"] },
-        }, IB("iconFit"))), iconLike, function() return Sel().width ~= Sel().height end),
+        }, IB("iconFit"))), function() return iconLike() and not isPriv() end,
+            function() return Sel().width ~= Sel().height end),
         W(UI.Dropdown(c, L["Span"], {
             { "none", L["No (its own width and height)"] },
             { "width", L["Full width, over the frame"] },
@@ -1394,12 +1401,13 @@ local function BuildIndicators(container)
             { "drainH", L["Horizontal fill (left to right)"] },
             { "bar", L["Thin bar at the bottom (grows)"] },
         }, function() return Sel().swipeStyle or "clock" end, function(v) Sel().swipeStyle = v IndChanged() end)),
-            sweepT, sweepOn),
+            sweepStyleT, sweepOn),
         WE(UI.Attach(Swatch(c, L["Sweep color"], function() return Sel().swipeColor end, nil, true)),
-            sweepT, sweepOn),
-        WE(UI.Attach(UI.Check(c, L["Spark"], IB("swipeSpark"))), sweepT, sweepOn),
+            sweepStyleT, sweepOn),
+        WE(UI.Attach(UI.Check(c, L["Spark"], IB("swipeSpark"))), sweepStyleT, sweepOn),
         WE(UI.Attach(Swatch(c, L["Spark color"], function() return Sel().sparkColor end, nil, true)),
-            sweepT, function() return sweepOn() and Sel().swipeSpark end),
+            sweepStyleT, function() return sweepOn() and Sel().swipeSpark end),
+        W(UI.Check(c, L["Time text"], IB("timer")), isPriv),
 
         -- in the "Text" type, this is the text itself: it goes where the indicator is, with its color
         W(Header(L["Time text"], function() return T() == "text" and L["Text"] or L["Time text"] end),
