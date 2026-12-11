@@ -938,6 +938,9 @@ local function SetPrivateUnit(w, unit)
                     offsetX = 0, offsetY = 0 },
                 iconWidth = cfg.width,
                 iconHeight = cfg.height,
+                -- without it the game leaves the debuff border at 40x40;
+                -- same ratio as the raid frames (11 px icon at scale 1)
+                borderScale = cfg.width / 11,
             },
         })
         if ok then slot.anchorID = id end
