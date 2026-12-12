@@ -1321,6 +1321,7 @@ local function BuildIndicators(container)
 
         HeaderIf(L["What it watches"], function() return K() == "debuffs" end),
         UI.Check(c, L["Only the ones I can dispel"], IB("onlyDispellable")),
+        UI.Check(c, L["Hide the ones without duration"], IB("hidePermanent")),
 
         HeaderIf(L["What it watches"], function() return K() == "heal" end),
         UI.Note(c, L["Lights up while someone casts a heal on the player."]),

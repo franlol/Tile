@@ -305,6 +305,7 @@ ns.indicatorDefaults = {
     others = false,         -- only others' (not mine)
     dispelColor = true,     -- border by magic type
     onlyDispellable = true,
+    hidePermanent = false,  -- debuffs: hide the ones without duration
     -- time and stack texts (same style as every other text)
     timerText = { font = false, size = 9, outline = false, colorMode = "white", color = C(1, 1, 1),
         point = "CENTER", x = 0, y = 0 },

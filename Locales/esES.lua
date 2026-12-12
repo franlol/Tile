@@ -341,6 +341,7 @@ ns.translations.esES = {
     ["Shows the most important boss debuff on the player. The game decides which ones are boss debuffs."] = "Muestra el debuff de jefe más importante que tenga el jugador. Cuáles son de jefe lo decide el juego.",
     ["Boss mechanics the game hides from addons. The game draws them itself: only their place, size and number can be changed. They only appear in raids and dungeons."] = "Mecánicas de jefe que el juego oculta a los addons. Las dibuja el propio juego: solo se puede cambiar su sitio, tamaño y cantidad. Solo aparecen en bandas y mazmorras.",
     ["Only the ones I can dispel"] = "Solo los que yo puedo disipar",
+    ["Hide the ones without duration"] = "Ocultar los que no tienen duración",
     ["Position and size"] = "Posición y tamaño",
     ["Span"] = "Ocupar",
     ["No (its own width and height)"] = "No (su ancho y alto)",

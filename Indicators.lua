@@ -152,7 +152,9 @@ local function Query(cfg)
     if cfg.kind == "raiddebuff" then
         return "HARMFUL", { isBossAura = true }, sort and sort.UnitFrameDebuff
     elseif cfg.kind == "debuffs" then
-        return cfg.onlyDispellable and "HARMFUL|RAID" or "HARMFUL"
+        -- maxDuration (native) also drops auras without duration
+        return cfg.onlyDispellable and "HARMFUL|RAID" or "HARMFUL",
+            cfg.hidePermanent and { maxDuration = math.huge } or nil
     elseif cfg.watch == "dispellable" then
         -- the ones I can dispel (the game decides), without the unchecked types
         local excluded = {}
