@@ -287,6 +287,7 @@ ns.translations.esES = {
     ["Curse"] = "Maldición",
     ["Disease"] = "Enfermedad",
     ["Poison"] = "Veneno",
+    ["Bleed"] = "Sangrado",
     ["No type"] = "Sin tipo",
     ["Edit type colors"] = "Editar colores por tipo",
     -- Colors page

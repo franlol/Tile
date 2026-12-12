@@ -28,13 +28,14 @@ local AddPrivateAuraAnchor = C_UnitAuras and C_UnitAuras.AddPrivateAuraAnchor
 local RemovePrivateAuraAnchor = C_UnitAuras and C_UnitAuras.RemovePrivateAuraAnchor
 
 local FLAT = "Interface\\Buttons\\WHITE8X8"
-local DISPEL_KINDS = { "Magic", "Curse", "Disease", "Poison" }
+local DISPEL_KINDS = { "Magic", "Curse", "Disease", "Poison", "Bleed" }
 
 ns.DISPEL_COLORS = {
     Magic   = { 0.2, 0.6, 1.0 },
     Curse   = { 0.6, 0.0, 1.0 },
     Disease = { 0.6, 0.4, 0.0 },
     Poison  = { 0.0, 0.6, 0.0 },
+    Bleed   = { 1.0, 0.4, 0.0 },
     none    = { 0.85, 0.1, 0.1 },
 }
 
@@ -44,6 +45,7 @@ ns.DISPEL_ICONS = {
     Curse   = "Interface\\RaidFrame\\Raid-Icon-DebuffCurse",
     Disease = "Interface\\RaidFrame\\Raid-Icon-DebuffDisease",
     Poison  = "Interface\\RaidFrame\\Raid-Icon-DebuffPoison",
+    Bleed   = "raidframe-icon-debuffbleed",   -- atlas (no file of its own)
 }
 
 -- Text with the type icon in front (for the options)
@@ -51,6 +53,9 @@ function ns.DispelLabel(t, text, size)
     local icon = ns.DISPEL_ICONS[t]
     if not icon then return text end
     size = size or 14
+    if C_Texture.GetAtlasInfo(icon) then
+        return ("|A:%s:%d:%d|a %s"):format(icon, size, size, text)
+    end
     return ("|T%s:%d:%d:0:0|t %s"):format(icon, size, size, text)
 end
 
@@ -1083,7 +1088,7 @@ local function PaintFrame(w, cfg, kind)
         for _, tex in pairs(w.edges) do tex:SetVertexColor(r, g, b, 1) end
     end
     local file = Typed(cfg) and cfg.typeIcon and kind and ns.DISPEL_ICONS[kind]
-    if file then w.typeIcon:SetTexture(file) end
+    if file and not w.typeIcon:SetAtlas(file) then w.typeIcon:SetTexture(file) end
     w.typeIcon:SetShown(file and true or false)
     w:Show()
 end

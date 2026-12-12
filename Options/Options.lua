@@ -1245,6 +1245,7 @@ local function BuildIndicators(container)
     local DISPEL_TYPES = {
         { "Magic", ns.DispelLabel("Magic", L["Magic"]) }, { "Curse", ns.DispelLabel("Curse", L["Curse"]) },
         { "Disease", ns.DispelLabel("Disease", L["Disease"]) }, { "Poison", ns.DispelLabel("Poison", L["Poison"]) },
+        { "Bleed", ns.DispelLabel("Bleed", L["Bleed"]) },
     }
 
     Cards(rightPage, 1, {
@@ -1866,7 +1867,7 @@ local function BuildColors(container)
     local dispel = { Header(L["Debuff types"]) }
     for _, d in ipairs({
         { "Magic", L["Magic"] }, { "Curse", L["Curse"] }, { "Disease", L["Disease"] }, { "Poison", L["Poison"] },
-        { "none", L["No type"] },
+        { "Bleed", L["Bleed"] }, { "none", L["No type"] },
     }) do
         dispel[#dispel + 1] = ColorSwatch(ns.DispelLabel(d[1], d[2], 22), function() return ns.EP().dispelColors[d[1]] end,
             function() return D.dispelColors[d[1]] end)

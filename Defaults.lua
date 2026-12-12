@@ -249,7 +249,7 @@ ns.profileDefaults = {
     -- colors per debuff type (indicator borders and tint)
     dispelColors = {
         Magic = C(0.2, 0.6, 1), Curse = C(0.6, 0, 1), Disease = C(0.6, 0.4, 0), Poison = C(0, 0.6, 0),
-        none = C(0.85, 0.1, 0.1),
+        Bleed = C(1, 0.4, 0), none = C(0.85, 0.1, 0.1),
     },
     -- Colors page: what "class color", "resource color" and "by health" use
     colors = {
@@ -279,7 +279,7 @@ ns.indicatorDefaults = {
     -- I can dispel · debuffTypes: debuffs of the checked types
     watch = "spells",
     -- "I can dispel" / "by type": which types
-    dispelTypes = { Magic = true, Curse = true, Disease = true, Poison = true },
+    dispelTypes = { Magic = true, Curse = true, Disease = true, Poison = true, Bleed = true },
     onlyOOC = false,        -- out of combat only
     spells = {},
     point = "TOPRIGHT",
