@@ -72,6 +72,7 @@ ns.translations.esES = {
     ["Battle Shout"] = "Grito de batalla",
     ["Boosts and utility"] = "Potenciadores y utilidad",
     ["Useful buffs cast on other players, and racial boosts."] = "Bufos útiles que se ponen en otros jugadores, y potenciadores raciales.",
+    ["Who has a soulstone: a purple square on their frame."] = "Quién tiene piedra de alma: un cuadrado lila en su marco.",
     ["Racials"] = "Raciales",
     ["Orc"] = "Orco",
     ["Troll"] = "Trol",
