@@ -448,7 +448,6 @@ ns.translations.esES = {
     ["The debuffs each boss puts on your group. In combat the game does not tell addons which debuff is which, so your frames show these like any other debuff: you recognise them by their icon."] = "Los debuffs que cada jefe pone a tu grupo. En combate el juego no les dice a los addons qué debuff es cada uno, así que tus marcos los muestran como cualquier otro: los reconoces por su icono.",
     ["the game flags it as crowd control (stun, fear, sleep, mind control...)."] = "el juego lo marca como control (aturdimiento, miedo, sueño, control mental...).",
     ["any other debuff."] = "cualquier otro debuff.",
-    ["Show the minimap button"] = "Mostrar el botón del minimapa",
     ["Active profile"] = "Perfil activo",
     ["Click"] = "Clic",
     ["Open the options"] = "Abrir las opciones",
@@ -517,4 +516,6 @@ ns.translations.esES = {
     ["AURAS"] = "AURAS",
     ["SETTINGS"] = "AJUSTES",
     ["This is not a %s profile."] = "Esto no es un perfil de %s.",
+    ["Addon"] = "Addon",
+    ["Minimap button"] = "Botón del minimapa",
 }

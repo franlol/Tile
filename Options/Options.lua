@@ -475,21 +475,18 @@ local function BuildGeneral(container)
             { "mixed", L["Mixed"] }, { "full", L["Full"] }, { "low", L["Low"] },
         }, PreviewBind("health")),
     })
-    Cards(page, 2, {
-        Header(L["General"]),
-        -- hiding applies at once; showing them again needs a reload
-        UI.Check(c, L["Hide Blizzard party and raid frames"],
-            function() return ns.db.hideBlizzard end,
-            function(v) ns.db.hideBlizzard = v if v then ns.HideBlizzard() end end),
-        UI.Check(c, L["Show the minimap button"],
-            function() return not ns.db.minimap.hide end,
-            function(v) ns.db.minimap.hide = not v ns.UpdateMinimapButton() end),
-        UI.Segmented(c, L["Language"], ns.LANGUAGES,
-            function() return ns.db.language end,
-            function(v) ns.db.language = v end),
-        -- only while something waits for a reload
-        Cond(UI.Note(c, L["|cffff8c4dReload the interface to apply the changes.|r"]), ns.NeedsReload),
-        Cond(UI.Buttons(c, { { L["Reload now"], ReloadUI } }), ns.NeedsReload),
+    UI.AddonCard(page, 2, {
+        minimap = ns.minimapButton,
+        language = { get = function() return ns.db.language end, set = function(v) ns.db.language = v end },
+        rows = function(card)
+            -- hiding applies at once; showing them again needs a reload
+            card:Add(UI.Check(card, L["Hide Blizzard party and raid frames"],
+                function() return ns.db.hideBlizzard end,
+                function(v) ns.db.hideBlizzard = v if v then ns.HideBlizzard() end end))
+            -- only while something waits for a reload
+            card:Add(Cond(UI.Note(card, L["|cffff8c4dReload the interface to apply the changes.|r"]), ns.NeedsReload))
+            card:Add(Cond(UI.Buttons(card, { { L["Reload now"], ReloadUI } }), ns.NeedsReload))
+        end,
     })
 end
 
