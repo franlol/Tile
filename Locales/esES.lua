@@ -13,7 +13,6 @@ ns.translations.esES = {
     ["Copied to the box: press Ctrl+C."] = "Copiado en el cuadro: pulsa Ctrl+C.",
     ["This replaces every setting of the profile being edited. Continue?"] = "Esto sustituye toda la configuración del perfil que editas. ¿Continuar?",
     ["Profile imported."] = "Perfil importado.",
-    ["This is not a Tile profile."] = "Esto no es un perfil de Tile.",
     ["The text is damaged."] = "El texto está dañado.",
 
     ["HoTs and shields"] = "HoTs y escudos",
@@ -498,4 +497,20 @@ ns.translations.esES = {
     ["Number"] = "Número",
     ["Lights up while someone casts a heal on the player."] = "Se enciende mientras alguien lanza una curación sobre el jugador.",
     ["How many enemies are attacking the player. Counts enemies with a nameplate and bosses."] = "Cuántos enemigos están atacando al jugador. Cuenta los enemigos con placa de nombre y los jefes.",
+    -- LibFlatyUI texts
+    ["This character"] = "Este personaje",
+    ["Each character uses one profile. Several characters can share it."] = "Cada personaje usa un perfil. Varios personajes pueden compartirlo.",
+    ["New profile"] = "Nuevo perfil",
+    ["Type a name and press Enter: a new profile with the default settings."] = "Escribe un nombre y pulsa Intro: un perfil nuevo con la configuración por defecto.",
+    ["Copy and reset"] = "Copiar y restablecer",
+    ["Copy from"] = "Copiar de",
+    ["Copy"] = "Copiar",
+    ["This replaces every setting of the profile in use. Continue?"] = "Esto sustituye toda la configuración del perfil en uso. ¿Continuar?",
+    ["Reset this profile"] = "Restablecer este perfil",
+    ["Delete profile"] = "Borrar perfil",
+    ["Delete the profile \"%s\"?"] = "¿Borrar el perfil \"%s\"?",
+    ["Export this profile as text, or paste one to import it."] = "Exporta este perfil como texto, o pega uno para importarlo.",
+    ["Press a key"] = "Pulsa una tecla",
+    ["Not bound"] = "Sin asignar",
+    ["This is not a %s profile."] = "Esto no es un perfil de %s.",
 }

@@ -433,31 +433,11 @@ local function BuildProfiles(container)
         feedback,
     })
     -- share: the profile being edited as text, or a text pasted to import it
-    local box = UI.CodeBox(c, 120)
-    local status = UI.Note(c, "")
-    local share = UI.Buttons(c, {
-        { L["Export"], function()
-            box.edit:SetText(ns.ExportProfile())
-            box.edit:SetFocus()
-            box.edit:HighlightText()
-            status:SetText(L["Copied to the box: press Ctrl+C."])
-            page:Layout()
-        end, "accent" },
-        { L["Import"], function()
-            UI.Dialog(L["This replaces every setting of the profile being edited. Continue?"], L["Import"], function()
-                local ok, err = ns.ImportProfile(box.edit:GetText())
-                status:SetText(ok and ("|cff6bd66b" .. L["Profile imported."] .. "|r") or ("|cffff6b61" .. err .. "|r"))
-                UI.RefreshAll()
-                page:Layout()
-            end)
-        end },
-    })
-
-    Cards(page, 1, {
-        Header(L["Share"]),
-        box,
-        share,
-        status,
+    UI.ShareCard(page, 1, {
+        tag = "TILE1", name = "Tile", height = 120,
+        ask = L["This replaces every setting of the profile being edited. Continue?"],
+        get = ns.EP,
+        set = ns.ReplaceProfile,
     })
     Cards(page, 2, {
         sizes,

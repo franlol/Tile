@@ -12,14 +12,7 @@ ns.UI = UI
 UI.OnChange = function() UI.RefreshAll() end
 
 -- Texts the library shows on its own, in the active language
-local STRINGS = {
-    confirm = "Click again to confirm",
-    search = "Search...",
-    accept = "Accept",
-    cancel = "Cancel",
-    reset = "Reset",
-}
-UI.strings = setmetatable({}, { __index = function(_, key) return L[STRINGS[key]] end })
+UI.Translate(L)
 
 -- Marks a control as part of the one above: it sits right below it
 function UI.Attach(w)
