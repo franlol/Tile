@@ -512,5 +512,9 @@ ns.translations.esES = {
     ["Export this profile as text, or paste one to import it."] = "Exporta este perfil como texto, o pega uno para importarlo.",
     ["Press a key"] = "Pulsa una tecla",
     ["Not bound"] = "Sin asignar",
+    -- options navigation
+    ["FRAMES"] = "MARCOS",
+    ["AURAS"] = "AURAS",
+    ["SETTINGS"] = "AJUSTES",
     ["This is not a %s profile."] = "Esto no es un perfil de %s.",
 }

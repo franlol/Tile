@@ -1885,16 +1885,19 @@ local function CreateWindow()
     win:AddHeaderButton(L["Test mode"], function() ns.ToggleTest(nil, nil, true) end,
         function() return ns.testing end)
 
-    win:AddNav("general", L["General"], BuildGeneral)
-    win:AddNav("profiles", L["Profiles"], BuildProfiles)
+    win:AddSection(L["FRAMES"])
     win:AddNav("layout", L["Layout"], BuildLayout)
     win:AddNav("bars", L["Bars"], BuildBars)
     win:AddNav("texts", L["Texts"], BuildTexts)
     win:AddNav("elements", L["Status icons"], BuildElements)
     win:AddNav("colors", L["Colors"], BuildColors)
+    win:AddSection(L["AURAS"])
     win:AddNav("indicators", L["Indicators"], BuildIndicators)
     win:AddNav("catalog", L["Presets"], BuildCatalog)
     win:AddNav("instances", L["Instances"], BuildInstances)
+    win:AddSection(L["SETTINGS"])
+    win:AddNav("general", L["General"], BuildGeneral)
+    win:AddNav("profiles", L["Profiles"], BuildProfiles)
 
     UI.OnRefresh = function()
         win:SetSubtitle((L["editing: |cffffffff%s|r · active: |cffffffff%s|r"]):format(
