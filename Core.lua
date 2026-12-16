@@ -453,11 +453,10 @@ function ns.HideBlizzard()
     end)
 end
 
--- General options that only apply after /reload: the language, and showing
--- the Blizzard frames again once they were hidden
+-- The one general option that only applies after /reload: showing the
+-- Blizzard frames again once they were hidden
 function ns.NeedsReload()
-    local lang = ns.translations[ns.db.language] and ns.db.language or "enUS"
-    return lang ~= ns.language or (ns.blizzHidden and not ns.db.hideBlizzard) or false
+    return (ns.blizzHidden and not ns.db.hideBlizzard) or false
 end
 
 -------------------------------------------------------------------------------

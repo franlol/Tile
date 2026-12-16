@@ -7,6 +7,7 @@ local L = ns.L
 local UI = ns.UI
 
 local win
+local CreateWindow   -- builds it (below)
 
 local GOOD = { 0.42, 0.84, 0.42 }
 local BAD = { 1, 0.35, 0.3 }
@@ -477,7 +478,14 @@ local function BuildGeneral(container)
     })
     UI.AddonCard(page, 2, {
         minimap = ns.minimapButton,
-        language = { get = function() return ns.db.language end, set = function(v) ns.db.language = v end },
+        language = { get = function() return ns.db.language end, set = function(v)
+            if v == ns.language then return end
+            ns.db.language = v
+            ns.SetLanguage(v)
+            -- the frames' texts and the window, in the new language
+            if ns.header then ns.ApplyProfile() end
+            UI.Rebuild(win, CreateWindow)
+        end },
         rows = function(card)
             -- hiding applies at once; showing them again needs a reload
             card:Add(UI.Check(card, L["Hide Blizzard party and raid frames"],
@@ -1873,7 +1881,7 @@ end
 -------------------------------------------------------------------------------
 -- Window
 -------------------------------------------------------------------------------
-local function CreateWindow()
+function CreateWindow()
     win = UI.Window({ name = "TileOptions", title = "Tile", version = ns.version,
         logo = "Interface\\AddOns\\Tile\\Media\\Icon", status = false })
 
@@ -1908,6 +1916,7 @@ local function CreateWindow()
     ns.OnTestChanged = Refresh
     ns.OnProfileChanged = Refresh
     win:Select("general")
+    return win
 end
 
 -- Open (without closing it if it is already open)
